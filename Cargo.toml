@@ -1,0 +1,14 @@
+[package]
+name = "apq"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4.6.10", features = ["derive"] }
+dirs = "7"
+log = "0.4.35"
+pretty_env_logger = "0.6.0"
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1"
