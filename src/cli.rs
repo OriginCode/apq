@@ -23,34 +23,42 @@ pub enum Subcommands {
 #[derive(Debug, Args)]
 pub struct ImportArgs {
     /// Package name.
+    #[arg(short, long)]
     pub package: String,
     /// Upstream revision to import.
+    #[arg(short, long)]
     pub revision: String,
     /// Working AOSC package version.
+    #[arg(short, long)]
     pub version: String,
 }
 
 #[derive(Debug, Args)]
 pub struct RebaseArgs {
     /// Upstream revision to import.
+    #[arg(short, long)]
     pub revision: String,
     /// Working AOSC package version.
+    #[arg(short, long)]
     pub version: String,
 }
 
 #[derive(Debug, Args)]
 pub struct ExportArgs {
     /// Package name.
+    #[arg(short, long)]
     pub package: String,
     /// Upstream revision the patches are based on.
+    #[arg(short, long)]
     pub revision: String,
 }
 
 #[derive(Debug, Args)]
 pub struct PushArgs {
     /// Tracking remote name.
-    #[arg(default_value = "aosc")]
+    #[arg(default_value = "aosc", short, long)]
     pub remote: String,
     /// Branch name.
+    #[arg(short, long)]
     pub branch: Option<String>,
 }
