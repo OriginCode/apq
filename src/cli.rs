@@ -19,6 +19,8 @@ pub enum Subcommands {
     Export(ExportArgs),
     /// Push to AOSC-Tracking
     Push(PushArgs),
+    /// Generate shell completions.
+    Completions(CompletionsArgs),
 }
 
 #[derive(Debug, Args)]

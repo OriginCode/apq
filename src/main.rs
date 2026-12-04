@@ -2,7 +2,8 @@ mod cli;
 mod config;
 
 use anyhow::{Result, bail};
-use clap::Parser;
+use clap::{CommandFactory, Parser};
+use clap_complete::Shell;
 use log::{LevelFilter, debug, info};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,17 +14,12 @@ use config::Config;
 
 fn main() -> Result<()> {
     init_logger();
-
-    debug!("loading configuration");
-    let config = Config::load()?;
     let cli = Cli::parse();
 
     match cli.command {
-        Subcommands::Import(args) => {
-            import(&config.abbs, &args.package, &args.revision, &args.version)?
-        }
+        Subcommands::Import(args) => import(&args.package, &args.revision, &args.version)?,
         Subcommands::Rebase(args) => rebase(&args.revision, &args.version)?,
-        Subcommands::Export(args) => export(&config.abbs, &args.package, &args.revision)?,
+        Subcommands::Export(args) => export(&args.package, &args.revision)?,
         Subcommands::Push(args) => push(&args.remote, args.branch.as_deref())?,
         Subcommands::Completions(args) => completions(&args.shell),
     }
@@ -48,9 +44,9 @@ fn init_logger() {
 }
 
 fn package_dir(abbs: &Path, package: &str) -> Result<PathBuf> {
-    debug!("locating package {} in {}", &package, abbs.display());
+    debug!("locating package {} in {}", package, abbs.display());
 
-    for category in fs::read_dir(&abbs)? {
+    for category in fs::read_dir(abbs)? {
         let category = category?.path();
         if category.is_dir() {
             for p in fs::read_dir(category)? {
@@ -78,7 +74,7 @@ fn patch_dir(abbs: &Path, package: &str) -> Result<PathBuf> {
     let subdir = subdirs.first().ok_or_else(|| {
         anyhow::anyhow!(
             "No autobuild directory found for package {} to hold patches.",
-            &package
+            package
         )
     })?;
 
@@ -88,40 +84,42 @@ fn patch_dir(abbs: &Path, package: &str) -> Result<PathBuf> {
     Ok(patch_dir)
 }
 
-fn import(abbs: &Path, package: &str, revision: &str, version: &str) -> Result<()> {
+fn import(package: &str, revision: &str, version: &str) -> Result<()> {
     info!(
         "Importing upstream revision {} for package {} version {} ...",
         revision, package, version
     );
 
-    let patch_dir = patch_dir(abbs, package)?;
-    let tracking_branch = format!("aosc/v{}", &version);
+    let config = Config::load()?;
+
+    let patch_dir = patch_dir(&config.abbs, package)?;
+    let tracking_branch = format!("aosc/v{}", version);
 
     info!(
         "Checking out to {} based on upstream revision {} ...",
-        &patch_dir.display(),
-        &revision
+        patch_dir.display(),
+        revision
     );
 
     let status = Command::new("git")
-        .args(["checkout", "-b", &tracking_branch, &revision])
+        .args(["checkout", "-b", &tracking_branch, revision])
         .status()?;
 
     if !status.success() {
-        anyhow::bail!("Failed to checkout to {}.", &tracking_branch);
+        anyhow::bail!("Failed to checkout to {}.", tracking_branch);
     }
 
     if patch_dir.exists() && patch_dir.is_dir() {
         for entry in fs::read_dir(&patch_dir)? {
             let patch = entry?.path();
             if patch.is_file() && !patch.is_symlink() {
-                info!("Applying patch {}", &patch.display());
+                info!("Applying patch {}", patch.display());
                 let status = Command::new("git")
                     .args(["am", patch.to_str().unwrap()])
                     .status()?;
 
                 if !status.success() {
-                    anyhow::bail!("Fail to apply patch {}", &patch.display());
+                    anyhow::bail!("Fail to apply patch {}", patch.display());
                 }
             }
         }
@@ -133,11 +131,11 @@ fn import(abbs: &Path, package: &str, revision: &str, version: &str) -> Result<(
 }
 
 fn rebase(revision: &str, version: &str) -> Result<()> {
-    let tracking_branch = format!("aosc/v{}", &version);
+    let tracking_branch = format!("aosc/v{}", version);
 
     info!(
         "Checking out to {} based on current branch ...",
-        &tracking_branch
+        tracking_branch
     );
 
     let status = Command::new("git")
@@ -145,42 +143,44 @@ fn rebase(revision: &str, version: &str) -> Result<()> {
         .status()?;
 
     if !status.success() {
-        anyhow::bail!("Failed to checkout to {}.", &tracking_branch);
+        anyhow::bail!("Failed to checkout to {}.", tracking_branch);
     }
 
     info!(
         "Rebasing current branch on top of the new upstream revision {} ...",
-        &revision
+        revision
     );
 
-    let status = Command::new("git").args(["rebase", &revision]).status()?;
+    let status = Command::new("git").args(["rebase", revision]).status()?;
 
     if !status.success() {
-        anyhow::bail!("Failed to rebase on top of {}.", &revision);
+        anyhow::bail!("Failed to rebase on top of {}.", revision);
     }
 
     Ok(())
 }
 
-fn export(abbs: &Path, package: &str, revision: &str) -> Result<()> {
+fn export(package: &str, revision: &str) -> Result<()> {
     info!(
         "Exporting patches based on upstream revision {} ...",
         revision
     );
 
-    let patch_dir = patch_dir(abbs, package)?;
+    let config = Config::load()?;
+
+    let patch_dir = patch_dir(&config.abbs, package)?;
 
     if !patch_dir.exists() {
-        info!("Creating {} ...", &patch_dir.display());
+        info!("Creating {} ...", patch_dir.display());
         fs::create_dir(&patch_dir)?;
     }
 
-    let diff = format!("{}..HEAD", &revision);
+    let diff = format!("{}..HEAD", revision);
 
-    info!("Generating patches {} to {}", &diff, &patch_dir.display());
+    info!("Generating patches {} to {}", diff, patch_dir.display());
 
     let status = Command::new("git")
-        .args(["format-patch", "-o", &patch_dir.to_str().unwrap(), &diff])
+        .args(["format-patch", "-o", patch_dir.to_str().unwrap(), &diff])
         .status()?;
 
     if !status.success() {

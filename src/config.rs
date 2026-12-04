@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use log::debug;
 use serde::Deserialize;
 use std::path::PathBuf;
 
@@ -10,6 +11,7 @@ pub struct Config {
 
 impl Config {
     pub fn load() -> Result<Self> {
+        debug!("loading configuration");
         let config_file = dirs::config_dir()
             .ok_or_else(|| anyhow::anyhow!("Failed to read config folder."))?
             .join("apq.toml");
