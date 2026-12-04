@@ -25,9 +25,19 @@ fn main() -> Result<()> {
         Subcommands::Rebase(args) => rebase(&args.revision, &args.version)?,
         Subcommands::Export(args) => export(&config.abbs, &args.package, &args.revision)?,
         Subcommands::Push(args) => push(&args.remote, args.branch.as_deref())?,
+        Subcommands::Completions(args) => completions(&args.shell),
     }
 
     Ok(())
+}
+
+fn completions(shell: &Shell) {
+    let mut stdout = std::io::stdout();
+
+    let mut cmd = Cli::command();
+    let app_name = &cmd.get_name().to_owned();
+    debug!("generating completions for {}", shell);
+    clap_complete::generate(*shell, &mut cmd, app_name, &mut stdout);
 }
 
 fn init_logger() {

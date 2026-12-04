@@ -1,4 +1,5 @@
 use clap::{Args, Parser, Subcommand as ClapSubcommand};
+use clap_complete::Shell;
 
 /// Manage a patch queue on top of an upstream revision.
 #[derive(Debug, Parser)]
@@ -61,4 +62,10 @@ pub struct PushArgs {
     /// Branch name.
     #[arg(short, long)]
     pub branch: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct CompletionsArgs {
+    /// Shell to generate completions for.
+    pub shell: Shell,
 }
